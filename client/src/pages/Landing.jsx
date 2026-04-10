@@ -34,7 +34,7 @@ export default function Landing() {
       <section className="hero">
         <h1>Find the perfect gift. Like magic. 🎁</h1>
         <p>
-          Tell us who it's for and Gift Genie searches thousands of stores to find
+          Describe who it's for and Gift Genie searches thousands of stores to find
           something they'll actually love.
         </p>
 
@@ -49,13 +49,13 @@ export default function Landing() {
             <input
               type="email"
               className="input-glass"
-              placeholder="Enter your email"
+              placeholder="Enter your email to get started"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
             <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
-              {loading ? 'Sending...' : 'Find Gifts'}
+              {loading ? 'Sending...' : 'Get Started'}
             </button>
           </form>
         )}
