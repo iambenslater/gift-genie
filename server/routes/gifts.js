@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 import sgMail from '@sendgrid/mail';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, optionalAuth } from '../middleware/auth.js';
 import { searchGifts } from '../shopify.js';
 import db from '../db.js';
 
@@ -12,7 +12,7 @@ if (process.env.SENDGRID_API_KEY) {
 }
 
 // Search for gifts
-router.post('/search', requireAuth, async (req, res) => {
+router.post('/search', optionalAuth, async (req, res) => {
   try {
     const { recipientName, recipientAge, occasion, interests, budget, location } = req.body;
 
@@ -33,7 +33,7 @@ router.post('/search', requireAuth, async (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
     const result = insert.run(
-      req.user.email,
+      req.user?.email || 'anonymous',
       recipientName,
       recipientAge || null,
       occasion,

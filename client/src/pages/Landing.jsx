@@ -1,32 +1,7 @@
-import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 export default function Landing() {
-  const [email, setEmail] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [error, setError] = useState('');
-
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (!email) return;
-    setLoading(true);
-    setError('');
-
-    try {
-      const res = await fetch('/api/auth/magic-link', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Something went wrong');
-      setSent(true);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const navigate = useNavigate();
 
   return (
     <div className="landing">
@@ -34,37 +9,16 @@ export default function Landing() {
       <section className="hero">
         <h1>Find the perfect gift. Like magic. 🎁</h1>
         <p>
-          Describe who it's for and Gift Genie searches thousands of stores to find
+          Tell us who it's for and Gift Genie searches thousands of stores to find
           something they'll actually love.
         </p>
 
-        {sent ? (
-          <div style={{ animation: 'fadeInScale 0.3s ease' }}>
-            <p style={{ fontSize: '1.2rem', fontWeight: 600 }}>
-              ✨ Check your email for a magic link!
-            </p>
-          </div>
-        ) : (
-          <form className="hero-form" onSubmit={handleSubmit}>
-            <input
-              type="email"
-              className="input-glass"
-              placeholder="Enter your email to get started"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
-              {loading ? 'Sending...' : 'Get Started'}
-            </button>
-          </form>
-        )}
-
-        {error && (
-          <p style={{ color: '#fecaca', marginTop: '0.75rem', fontSize: '0.9rem' }}>
-            {error}
-          </p>
-        )}
+        <button
+          className="btn btn-primary btn-lg"
+          onClick={() => navigate('/onboarding')}
+        >
+          Get Started
+        </button>
       </section>
 
       {/* Features */}

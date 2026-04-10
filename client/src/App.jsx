@@ -1,5 +1,5 @@
 import { useState, useEffect, createContext } from 'react';
-import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import Header from './components/Header';
 import Landing from './pages/Landing';
 import Onboarding from './pages/Onboarding';
@@ -51,28 +51,17 @@ export default function App() {
     );
   }
 
+  const location = useLocation();
+  const showHeader = location.pathname !== '/';
+
   return (
     <AuthContext.Provider value={{ user, setUser, searchResults, setSearchResults }}>
       <div className="page">
-        {user && <Header />}
+        {showHeader && <Header />}
         <Routes>
-          <Route path="/" element={user ? <Navigate to="/onboarding" replace /> : <Landing />} />
-          <Route
-            path="/onboarding"
-            element={
-              <ProtectedRoute user={user}>
-                <Onboarding />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/results"
-            element={
-              <ProtectedRoute user={user}>
-                <Results />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/" element={<Landing />} />
+          <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/results" element={<Results />} />
           <Route
             path="/saved"
             element={

@@ -6,12 +6,45 @@ import CheckoutModal from '../components/CheckoutModal';
 import CrossSell from '../components/CrossSell';
 
 export default function Results() {
-  const { searchResults } = useContext(AuthContext);
+  const { user, searchResults } = useContext(AuthContext);
   const navigate = useNavigate();
   const [products, setProducts] = useState(searchResults?.products || []);
   const [checkoutItem, setCheckoutItem] = useState(null);
   const [shareLoading, setShareLoading] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
+  const [showLoginPrompt, setShowLoginPrompt] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginSent, setLoginSent] = useState(false);
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState('');
+
+  function requireLogin() {
+    if (!user) {
+      setShowLoginPrompt(true);
+      return true;
+    }
+    return false;
+  }
+
+  async function handleLoginSubmit(e) {
+    e.preventDefault();
+    setLoginLoading(true);
+    setLoginError('');
+    try {
+      const res = await fetch('/api/auth/magic-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Something went wrong');
+      setLoginSent(true);
+    } catch (err) {
+      setLoginError(err.message);
+    } finally {
+      setLoginLoading(false);
+    }
+  }
 
   if (!searchResults) {
     return (
@@ -27,6 +60,7 @@ export default function Results() {
   }
 
   async function handleSave(product) {
+    if (requireLogin()) return;
     const newSaved = product.saved ? 0 : 1;
     try {
       if (newSaved) {
@@ -51,6 +85,7 @@ export default function Results() {
   }
 
   async function handleShare() {
+    if (requireLogin()) return;
     setShareLoading(true);
     try {
       const res = await fetch('/api/gifts/list/share', {
@@ -111,7 +146,7 @@ export default function Results() {
             key={product.id}
             product={product}
             onSave={() => handleSave(product)}
-            onBuy={() => setCheckoutItem(product)}
+            onBuy={() => requireLogin() || setCheckoutItem(product)}
           />
         ))}
       </div>
@@ -123,6 +158,53 @@ export default function Results() {
           product={checkoutItem}
           onClose={() => setCheckoutItem(null)}
         />
+      )}
+
+      {showLoginPrompt && (
+        <div className="modal-overlay" onClick={() => setShowLoginPrompt(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setShowLoginPrompt(false)}>
+              ×
+            </button>
+            <h2>Sign in to save gifts</h2>
+            <p style={{ color: 'var(--text-secondary)', marginBottom: 'var(--space-lg)' }}>
+              Enter your email and we'll send you a magic link — no password needed.
+            </p>
+            {loginSent ? (
+              <div style={{ textAlign: 'center', padding: 'var(--space-lg) 0' }}>
+                <p style={{ fontSize: '1.1rem', fontWeight: 600 }}>
+                  ✨ Check your email for a magic link!
+                </p>
+                <p style={{ color: 'var(--text-secondary)', marginTop: 'var(--space-sm)' }}>
+                  Come back after signing in to save and share gifts.
+                </p>
+              </div>
+            ) : (
+              <form onSubmit={handleLoginSubmit}>
+                <input
+                  type="email"
+                  placeholder="Enter your email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  required
+                  style={{ width: '100%', marginBottom: 'var(--space-md)' }}
+                />
+                {loginError && (
+                  <p style={{ color: 'var(--error)', marginBottom: 'var(--space-sm)', fontSize: '0.9rem' }}>
+                    {loginError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-block btn-lg"
+                  disabled={loginLoading}
+                >
+                  {loginLoading ? 'Sending...' : 'Send Magic Link'}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
