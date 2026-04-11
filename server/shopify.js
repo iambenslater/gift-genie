@@ -47,20 +47,33 @@ async function callMCP(url, toolName, args) {
 }
 
 function buildQueries(interests, age) {
-  const ageLabel = age <= 3 ? 'toddler' : age <= 6 ? 'young child' : age <= 10 ? 'kid' : 'teen';
+  const isAdult = age >= 18;
+  const ageLabel = age <= 3 ? 'toddler'
+    : age <= 6 ? 'young child'
+    : age <= 10 ? 'kid'
+    : age <= 17 ? 'teen'
+    : age <= 30 ? 'young adult'
+    : age <= 60 ? 'adult'
+    : 'senior';
+
   const queries = [];
-
-  // Primary query: first 2-3 interests combined
   const primary = interests.slice(0, 3).join(' ');
-  queries.push(`${primary} gift ${ageLabel}`);
 
-  // Secondary: different interest combo
-  if (interests.length > 2) {
-    queries.push(`${interests[1]} ${interests[interests.length - 1]} toy ${age} year old`);
+  if (isAdult) {
+    // Adult queries — no "toy", use gift/present for adults
+    queries.push(`${primary} gift for ${age} year old`);
+    if (interests.length > 1) {
+      queries.push(`${interests[0]} ${interests[1]} gift for her him adult`);
+    }
+    queries.push(`${interests[0]} present for ${ageLabel}`);
+  } else {
+    // Kids/teen queries
+    queries.push(`${primary} gift ${ageLabel}`);
+    if (interests.length > 2) {
+      queries.push(`${interests[1]} ${interests[interests.length - 1]} toy ${age} year old`);
+    }
+    queries.push(`${interests[0]} present for ${age} year old`);
   }
-
-  // Tertiary: single strongest interest + "present"
-  queries.push(`${interests[0]} present for ${age} year old`);
 
   return queries;
 }
@@ -83,7 +96,7 @@ export async function searchGifts({ interests, age, budget, location = 'AU' }) {
     queries.map((q) =>
       callMCP(process.env.SHOPIFY_CATALOG_MCP_URL, 'search_global_products', {
         query: q,
-        context: `Gift for a ${age} year old. Budget ${min}-${max} AUD. Ships to ${location}.`,
+        context: `Gift for a ${age >= 18 ? age + ' year old adult' : age + ' year old child'}. Budget ${min}-${max} AUD. Ships to ${location}.`,
         min_price: min,
         max_price: max,
         ships_to: location,

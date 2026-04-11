@@ -47,7 +47,7 @@ router.post('/search', optionalAuth, async (req, res) => {
     // Search Shopify
     const products = await searchGifts({
       interests,
-      age: ageNum || 8,
+      age: ageNum || 25,
       budget,
       location: location || 'AU',
     });
