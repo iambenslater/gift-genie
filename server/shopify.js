@@ -88,15 +88,17 @@ function parseBudget(budget) {
   return map[budget] || { min: 0, max: 200 };
 }
 
-export async function searchGifts({ interests, age, budget, location = 'AU' }) {
-  const queries = buildQueries(interests, age);
+export async function searchGifts({ interests, age, budget, location = 'AU', freeText }) {
+  const queries = freeText
+    ? [freeText, ...buildQueries(interests, age).slice(0, 2)]
+    : buildQueries(interests, age);
   const { min, max } = parseBudget(budget);
 
   const results = await Promise.all(
     queries.map((q) =>
       callMCP(process.env.SHOPIFY_CATALOG_MCP_URL, 'search_global_products', {
         query: q,
-        context: `Gift for a ${age >= 18 ? age + ' year old adult' : age + ' year old child'}. Budget ${min}-${max} AUD. Ships to ${location}.`,
+        context: freeText || `Gift for a ${age >= 18 ? age + ' year old adult' : age + ' year old child'}. Budget ${min}-${max} AUD. Ships to ${location}.`,
         min_price: min,
         max_price: max,
         ships_to: location,

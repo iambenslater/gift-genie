@@ -11,14 +11,60 @@ if (process.env.SENDGRID_API_KEY) {
   sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 }
 
+// Parse a free-text gift query into structured fields
+function parseQuery(text) {
+  // Budget detection
+  let budget = '20-50';
+  if (/\$?\s*100\s*\+|over\s+\$?\s*100|more\s+than\s+\$?\s*100|\$?\s*1[5-9]\d|\$?\s*[2-9]\d\d/i.test(text)) {
+    budget = '100+';
+  } else if (/\$?\s*5\d\s*[-–to]+\s*\$?\s*100|\$?\s*[6-9]\d\b/i.test(text)) {
+    budget = '50-100';
+  } else if (/under\s+\$?\s*20|less\s+than\s+\$?\s*20|\$?\s*1\d\b/i.test(text)) {
+    budget = 'under-20';
+  } else if (/\$?\s*[2-4]\d\b|\$?\s*20\s*[-–to]+\s*\$?\s*50/i.test(text)) {
+    budget = '20-50';
+  }
+
+  // Age detection
+  let recipientAge = null;
+  const ageMatch = text.match(/(\d+)\s*[-–]?\s*year\s*[-–]?\s*old|age[d]?\s+(\d+)|(\d+)\s*yo\b/i);
+  if (ageMatch) recipientAge = parseInt(ageMatch[1] || ageMatch[2] || ageMatch[3]);
+
+  // Occasion detection
+  let occasion = 'other';
+  if (/birthday/i.test(text)) occasion = 'birthday';
+  else if (/christmas|xmas/i.test(text)) occasion = 'christmas';
+  else if (/easter/i.test(text)) occasion = 'easter';
+  else if (/end\s+of\s+year|graduation/i.test(text)) occasion = 'end-of-year';
+  else if (/just\s+because|no\s+reason|thinking\s+of/i.test(text)) occasion = 'just-because';
+
+  // Recipient name — look for "for [Name]" pattern
+  const nameMatch = text.match(/\bfor\s+(?:my\s+)?(?:\w+\s+)?([A-Z][a-z]{1,15})\b/);
+  const recipientName = nameMatch?.[1] || 'them';
+
+  // Interests — use the full text as context (split into meaningful chunks)
+  const interests = text
+    .replace(/budget\s+(?:around|of|is|about)?\s*\$?\d+[^\s,]*/gi, '')
+    .replace(/\b(?:birthday|christmas|easter|gift|present|for|my|their|year|old|budget|around|about)\b/gi, ' ')
+    .split(/[,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 2);
+
+  if (!interests.length) interests.push(text);
+
+  return { recipientName, recipientAge, occasion, interests, budget };
+}
+
 // Search for gifts
 router.post('/search', optionalAuth, async (req, res) => {
   try {
-    const { recipientName, recipientAge, occasion, interests, budget, location } = req.body;
+    const { query, location } = req.body;
 
-    if (!recipientName || !occasion || !interests?.length || !budget) {
-      return res.status(400).json({ error: 'Missing required fields' });
+    if (!query?.trim()) {
+      return res.status(400).json({ error: 'Please describe who you are shopping for.' });
     }
+
+    const { recipientName, recipientAge, occasion, interests, budget } = parseQuery(query);
 
     // Store search
     const { min, max } = {
@@ -26,14 +72,13 @@ router.post('/search', optionalAuth, async (req, res) => {
       '20-50': { min: 20, max: 50 },
       '50-100': { min: 50, max: 100 },
       '100+': { min: 100, max: 500 },
-    }[budget] || { min: 0, max: 200 };
+    }[budget];
 
-    const insert = db.prepare(`
+    const ageNum = recipientAge;
+    const result = db.prepare(`
       INSERT INTO gift_searches (user_email, recipient_name, recipient_age, occasion, interests, budget_min, budget_max)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-    const ageNum = parseInt(recipientAge) || null;
-    const result = insert.run(
+    `).run(
       req.user?.email || 'anonymous',
       recipientName,
       ageNum,
@@ -44,12 +89,13 @@ router.post('/search', optionalAuth, async (req, res) => {
     );
     const searchId = result.lastInsertRowid;
 
-    // Search Shopify
+    // Search Shopify — pass the full query as context
     const products = await searchGifts({
       interests,
       age: ageNum || 25,
       budget,
       location: location || 'AU',
+      freeText: query,
     });
 
     // Store results

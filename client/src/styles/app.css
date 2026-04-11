@@ -554,6 +554,47 @@ input:disabled, select:disabled, textarea:disabled {
   animation: slideIn 0.3s ease-out;
 }
 
+.onboarding--freeform {
+  max-width: 640px;
+  padding-top: var(--space-2xl);
+}
+
+.search-hints {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: var(--space-xl);
+}
+
+.search-hints span {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.freeform-input {
+  width: 100%;
+  min-height: 120px;
+  font-size: 1.1rem;
+  line-height: 1.6;
+  padding: var(--space-md);
+  border: 2px solid var(--border);
+  border-radius: var(--radius-lg);
+  resize: vertical;
+  font-family: inherit;
+  transition: border-color 0.2s;
+}
+
+.freeform-input:focus {
+  outline: none;
+  border-color: var(--app-accent);
+  box-shadow: 0 0 0 3px rgba(243, 129, 129, 0.15);
+}
+
 .onboarding h2 {
   font-size: 1.5rem;
   font-weight: 700;
