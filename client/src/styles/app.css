@@ -557,8 +557,28 @@ input:disabled, select:disabled, textarea:disabled {
 .onboarding h2 {
   font-size: 1.5rem;
   font-weight: 700;
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--space-xl);
   text-align: center;
+}
+
+.form-row {
+  display: flex;
+  gap: var(--space-md);
+  align-items: flex-start;
+}
+
+.form-row .input-group {
+  flex: 1;
+}
+
+.form-row .input-group--narrow {
+  flex: 0 0 120px;
+}
+
+.label-optional {
+  font-weight: 400;
+  color: var(--text-light);
+  font-size: 0.85em;
 }
 
 .onboarding-subtitle {
