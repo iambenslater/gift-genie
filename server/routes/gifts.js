@@ -32,10 +32,11 @@ router.post('/search', optionalAuth, async (req, res) => {
       INSERT INTO gift_searches (user_email, recipient_name, recipient_age, occasion, interests, budget_min, budget_max)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `);
+    const ageNum = parseInt(recipientAge) || null;
     const result = insert.run(
       req.user?.email || 'anonymous',
       recipientName,
-      recipientAge || null,
+      ageNum,
       occasion,
       JSON.stringify(interests),
       min,
@@ -46,7 +47,7 @@ router.post('/search', optionalAuth, async (req, res) => {
     // Search Shopify
     const products = await searchGifts({
       interests,
-      age: recipientAge || 8,
+      age: ageNum || 8,
       budget,
       location: location || 'AU',
     });
@@ -61,17 +62,17 @@ router.post('/search', optionalAuth, async (req, res) => {
       for (const p of items) {
         insertResult.run(
           searchId,
-          p.upid,
-          p.title,
-          p.description,
-          p.price?.min || 0,
-          p.price?.max || 0,
-          p.price?.currency || 'AUD',
-          p.image,
-          p.merchant,
-          p.checkoutUrl,
-          p.variantId,
-          p.shopId
+          p.upid || '',
+          p.title || '',
+          p.description || '',
+          Number(p.price?.min) || 0,
+          Number(p.price?.max) || 0,
+          String(p.price?.currency || 'AUD'),
+          p.image || '',
+          p.merchant || '',
+          p.checkoutUrl || '',
+          p.variantId || '',
+          p.shopId || ''
         );
       }
     });
