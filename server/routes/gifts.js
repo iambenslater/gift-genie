@@ -53,30 +53,25 @@ router.post('/search', optionalAuth, async (req, res) => {
     });
 
     // Store results
-    const insertResult = db.prepare(`
-      INSERT INTO gift_results (search_id, upid, title, description, price_min, price_max, currency, image_url, merchant_name, checkout_url, variant_id, shop_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    const insertMany = db.transaction((items) => {
-      for (const p of items) {
-        insertResult.run(
-          searchId,
-          p.upid || '',
-          p.title || '',
-          p.description || '',
-          Number(p.price?.min) || 0,
-          Number(p.price?.max) || 0,
-          String(p.price?.currency || 'AUD'),
-          p.image || '',
-          p.merchant || '',
-          p.checkoutUrl || '',
-          p.variantId || '',
-          p.shopId || ''
-        );
-      }
-    });
-    insertMany(products);
+    for (const p of products) {
+      db.prepare(`
+        INSERT INTO gift_results (search_id, upid, title, description, price_min, price_max, currency, image_url, merchant_name, checkout_url, variant_id, shop_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        searchId,
+        p.upid || '',
+        p.title || '',
+        p.description || '',
+        Number(p.price?.min) || 0,
+        Number(p.price?.max) || 0,
+        String(p.price?.currency || 'AUD'),
+        p.image || '',
+        p.merchant || '',
+        p.checkoutUrl || '',
+        p.variantId || '',
+        p.shopId || ''
+      );
+    }
 
     // Return products with DB IDs
     const stored = db
