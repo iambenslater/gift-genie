@@ -23,7 +23,7 @@ async function getToken() {
   return cachedToken;
 }
 
-async function callMCP(url, method, params) {
+async function callMCP(url, toolName, args) {
   const token = await getToken();
   const res = await fetch(url, {
     method: 'POST',
@@ -33,13 +33,16 @@ async function callMCP(url, method, params) {
     },
     body: JSON.stringify({
       jsonrpc: '2.0',
-      method,
-      params,
+      method: 'tools/call',
       id: Date.now(),
+      params: {
+        name: toolName,
+        arguments: args,
+      },
     }),
   });
   const data = await res.json();
-  if (data.error) throw new Error(data.error.message);
+  if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
   return data.result;
 }
 
@@ -80,29 +83,59 @@ export async function searchGifts({ interests, age, budget, location = 'AU' }) {
     queries.map((q) =>
       callMCP(process.env.SHOPIFY_CATALOG_MCP_URL, 'search_global_products', {
         query: q,
-        price_min: min,
-        price_max: max,
-        location,
-      }).catch(() => [])
+        context: `Gift for a ${age} year old. Budget ${min}-${max} AUD. Ships to ${location}.`,
+        min_price: min,
+        max_price: max,
+        ships_to: location,
+        available_for_sale: true,
+        products_limit: 10,
+      }).catch((err) => {
+        console.error('Shopify search error:', err.message);
+        return null;
+      })
     )
   );
 
-  // Flatten, deduplicate by UPID, return top 12
+  // Parse MCP response — results come as content array with text
+  const allOffers = [];
+  for (const result of results) {
+    if (!result?.content) continue;
+    for (const block of result.content) {
+      if (block.type === 'text') {
+        try {
+          const parsed = JSON.parse(block.text);
+          if (parsed.offers) allOffers.push(...parsed.offers);
+          else if (Array.isArray(parsed)) allOffers.push(...parsed);
+        } catch {
+          // not JSON, skip
+        }
+      }
+    }
+  }
+
+  // Deduplicate by id, return top 12
   const seen = new Set();
   const unique = [];
-  for (const product of results.flat()) {
-    if (product?.upid && !seen.has(product.upid)) {
-      seen.add(product.upid);
+  for (const offer of allOffers) {
+    const id = offer.id || offer.upid || offer.title;
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      const firstProduct = offer.products?.[0];
+      const priceRange = offer.priceRange || {};
       unique.push({
-        upid: product.upid,
-        title: product.title,
-        description: product.description || '',
-        price: product.price || { min: 0, max: 0, currency: 'AUD' },
-        image: product.image || product.images?.[0] || '',
-        merchant: product.merchant || product.store_name || '',
-        checkoutUrl: product.checkout_url || '',
-        variantId: product.variant_id || product.default_variant_id || '',
-        shopId: product.shop_id || '',
+        upid: offer.id || '',
+        title: offer.title || '',
+        description: offer.description || offer.uniqueSellingPoint || '',
+        price: {
+          min: priceRange.min || firstProduct?.price || 0,
+          max: priceRange.max || firstProduct?.price || 0,
+          currency: priceRange.currency || 'AUD',
+        },
+        image: offer.images?.[0] || '',
+        merchant: firstProduct?.shopName || firstProduct?.shop_name || '',
+        checkoutUrl: firstProduct?.checkoutUrl || firstProduct?.url || offer.url || '',
+        variantId: firstProduct?.variantId || firstProduct?.variant_id || '',
+        shopId: firstProduct?.shopId || firstProduct?.shop_id || '',
       });
     }
   }
