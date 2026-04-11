@@ -120,22 +120,26 @@ export async function searchGifts({ interests, age, budget, location = 'AU' }) {
     const id = offer.id || offer.upid || offer.title;
     if (id && !seen.has(id)) {
       seen.add(id);
-      const firstProduct = offer.products?.[0];
+      const firstVariant = offer.variants?.[0];
       const priceRange = offer.priceRange || {};
+      // Prices come in cents (e.g. 2695 = $26.95)
+      const minPrice = priceRange.min?.amount ? priceRange.min.amount / 100 : 0;
+      const maxPrice = priceRange.max?.amount ? priceRange.max.amount / 100 : 0;
+      const currency = priceRange.min?.currency || priceRange.max?.currency || 'AUD';
       unique.push({
         upid: offer.id || '',
         title: offer.title || '',
         description: offer.description || offer.uniqueSellingPoint || '',
         price: {
-          min: priceRange.min || firstProduct?.price || 0,
-          max: priceRange.max || firstProduct?.price || 0,
-          currency: priceRange.currency || 'AUD',
+          min: minPrice,
+          max: maxPrice,
+          currency,
         },
-        image: offer.images?.[0] || '',
-        merchant: firstProduct?.shopName || firstProduct?.shop_name || '',
-        checkoutUrl: firstProduct?.checkoutUrl || firstProduct?.url || offer.url || '',
-        variantId: firstProduct?.variantId || firstProduct?.variant_id || '',
-        shopId: firstProduct?.shopId || firstProduct?.shop_id || '',
+        image: offer.media?.[0]?.url || firstVariant?.media?.[0]?.url || '',
+        merchant: firstVariant?.shop?.name || '',
+        checkoutUrl: firstVariant?.checkoutUrl || firstVariant?.variantUrl || offer.lookupUrl || '',
+        variantId: firstVariant?.id || '',
+        shopId: firstVariant?.shop?.id || '',
       });
     }
   }
